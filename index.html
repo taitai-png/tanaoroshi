@@ -15,7 +15,7 @@ button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(
 button.p{background:var(--ac);color:var(--acf);border-color:var(--ac)}
 input[type=search],input[type=number]{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;min-height:44px;box-sizing:border-box}
 input[type=search]{width:100%}section{margin:12px 0}
-video{width:100%;max-height:240px;border-radius:12px;background:#000;object-fit:cover}
+video{width:100%;height:46vh;min-height:260px;border-radius:12px;background:#000;object-fit:cover}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:0 0 auto}.row .g{flex:1}
 .card{background:var(--card);border-radius:12px;padding:12px}
 .st{display:grid;grid-template-columns:5.5em 1fr;gap:6px 8px;align-items:center}
@@ -45,7 +45,7 @@ select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--
 </main>
 <script>
 const $=s=>document.querySelector(s),nf=s=>(s||'').normalize('NFKC').toLowerCase();
-let db,uid,cat=new Map(),gmap=new Map(),cnt=[],prc=new Map(),cur=null,pend=null,stream=null,zx=null,last='',lt=0,tm;
+let db,uid,cat=new Map(),gmap=new Map(),cnt=[],prc=new Map(),cur=null,pend=null,stream=null,last='',lt=0,tm;
 const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP'),num=n=>(+n.toFixed(1)).toLocaleString('ja-JP');
 const msg=t=>{$('#msg').textContent=t||''};
 const pr=it=>{const v=prc.has(it.i)?prc.get(it.i):it.p,n=+v;return v==null||!isFinite(n)?null:n};
@@ -89,14 +89,18 @@ function search(){const q=nf($('#q').value).trim(),r=$('#res');r.textContent='';
  if(/^\d{12,}$/.test(q.replace(/\s/g,''))){code(q);return}
  for(const it of[...cat.values()].filter(x=>x.ln.includes(q)).slice(0,25)){const b=document.createElement('button');b.textContent=it.n+'　'+it.s+'　'+it.w;
   b.onclick=async()=>{if(pend){try{await db.doc('gtin/'+pend).set({i:it.i});gmap.set(pend,it.i)}catch(e){msg('登録できません: '+(e.message||e.code))}}$('#q').value='';open(it)};r.append(b)}}
-async function cam(){const v=$('#v'),b=$('#bC');if(stream||zx){stream&&stream.getTracks().forEach(t=>t.stop());zx&&zx.reset();stream=zx=null;v.hidden=true;b.textContent='カメラで読み取る';return}
- try{v.hidden=false;b.textContent='カメラを止める';$('#cs').textContent='スキャン中… 箱のバーコードを10〜15cm離して、明るい所で映してください';
-  if('BarcodeDetector'in window){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});v.srcObject=stream;await v.play();try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
-   const det=new BarcodeDetector({formats:['code_128','ean_13','data_matrix','qr_code']});(async function lp(){if(!stream)return;try{const r=await det.detect(v);if(r[0])raw(r[0].rawValue)}catch(e){}setTimeout(lp,250)})()}
-  else{await new Promise((ok,ng)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=ng;document.head.append(s)});
-   const BF=ZXing.BarcodeFormat,hh=new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[BF.CODE_128,BF.EAN_13,BF.DATA_MATRIX,BF.QR_CODE,BF.RSS_14,BF.RSS_EXPANDED]],[ZXing.DecodeHintType.TRY_HARDER,true]]);
-   zx=new ZXing.BrowserMultiFormatReader(hh,150);zx.decodeFromConstraints({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false},v,(r)=>{if(r)raw(r.getText())}).catch(e=>{$('#cs').textContent='カメラを使えません（'+(e.name||e.message)+'）'})}
- }catch(e){v.hidden=true;stream=zx=null;b.textContent='カメラで読み取る';$('#cs').textContent='カメラを使えません（'+(e.name||e.message||'')+'）。'+(e.name=='NotAllowedError'?'カメラの許可がありません。':'')+(window.top!==window.self?'この表示の中ではカメラが許可されないことがあります。リンクをSafariやChromeで直接開いてください。':'')+'下の検索からも選べます。'}}
+let zw=null,run=false;const cvs=document.createElement('canvas');
+function loadZW(){return zw||(zw=new Promise((ok,ng)=>{if(window.ZXingWASM)return ok();const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.7/dist/iife/reader/index.js';e.onload=ok;e.onerror=()=>{zw=null;ng(new Error('読み取り部品を読み込めません（通信を確認）'))};document.head.append(e)}))}
+async function cam(){const v=$('#v'),b=$('#bC');
+ if(stream){run=false;stream.getTracks().forEach(t=>t.stop());stream=null;v.hidden=true;b.textContent='カメラで読み取る';return}
+ try{v.hidden=false;b.textContent='カメラを止める';$('#cs').textContent='準備中…（初回は数秒かかります）';
+  await loadZW();
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});
+  v.srcObject=stream;await v.play();try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
+  $('#cs').textContent='スキャン中… 箱のバーコードを10〜15cm離して、全体を映してください';run=true;
+  (async function lp(){if(!run)return;try{const w=v.videoWidth,h=v.videoHeight;if(w){cvs.width=w;cvs.height=h;const c=cvs.getContext('2d',{willReadFrequently:true});c.drawImage(v,0,0,w,h);
+   const r=await ZXingWASM.readBarcodes(c.getImageData(0,0,w,h),{formats:['Code128','EAN-13','DataMatrix','DataBar','DataBarLimited','DataBarExpanded','QRCode'],tryHarder:true,maxNumberOfSymbols:1});if(r[0])raw(r[0].text)}}catch(e){}setTimeout(lp,200)})()
+ }catch(e){run=false;if(stream){stream.getTracks().forEach(t=>t.stop())}v.hidden=true;stream=null;b.textContent='カメラで読み取る';$('#cs').textContent='カメラを使えません（'+(e.name||e.message||'')+'）。'+(e.name=='NotAllowedError'?'カメラの許可が必要です。':'')+'下の検索から選べます。'}}
 async function csv(){const rows=[['薬品名','規格','卸','数量','単位','単価','金額','YJコード']];for(const x of agg()){const p=pr(x.it);rows.push([x.it.n,x.it.s,x.it.w,x.t,x.it.u,p==null?'':p,p==null?'':Math.round(x.t*p),x.it.y])}
  for(const d of cnt.filter(d=>d.n)){const p=+d.p>0?+d.p:'';rows.push([d.n+'（手入力）','','',d.q,d.uu||'',p,p===''?'':Math.round(d.q*p),''])}
  const s='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\r\n');
