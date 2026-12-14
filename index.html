@@ -84,7 +84,7 @@ function sub(){const{it,d}=cur,t=tab(d,it),p=pr(it),e=$('#sub');e.textContent=''
 function save(){clearTimeout(tm);const c=cur;tm=setTimeout(async()=>{const d=c.d,r=db.doc('counts/'+uid+'_'+c.it.i);try{if(d.b||d.s||d.l||d.f)await r.set({i:c.it.i,u:uid,b:d.b,s:d.s,l:d.l,f:d.f,t:Date.now()});else await r.delete();msg('')}catch(e){msg('保存できません: '+(e.message||e.code))}},400)}
 function code(t){const k=gk(t);if(!k){$('#cs').textContent='読み取れません: '+String(t).slice(0,24);return}
  if(gmap.has(k)&&cat.has(gmap.get(k)))open(cat.get(gmap.get(k)));else{pend=k;$('#pend').hidden=false;$('#ed').hidden=true;$('#q').focus()}}
-function raw(t){const n=Date.now();if(t==last&&n-lt<2500)return;last=t;lt=n;navigator.vibrate&&navigator.vibrate(60);$('#cs').textContent='読み取り: '+String(t).slice(0,40);code(t)}
+function raw(t){const n=Date.now();if(t==last&&n-lt<2500)return;last=t;lt=n;if(!gk(t)){$('#cs').textContent='別のバーコードを読んだようです（'+String(t).slice(0,30)+'）。01で始まる長いGS1バーコードが全体に入るように映してください';return}navigator.vibrate&&navigator.vibrate(60);$('#cs').textContent='読み取り: '+String(t).slice(0,40);code(t)}
 function search(){const q=nf($('#q').value).trim(),r=$('#res');r.textContent='';if(!q)return;
  if(/^\d{12,}$/.test(q.replace(/\s/g,''))){code(q);return}
  for(const it of[...cat.values()].filter(x=>x.ln.includes(q)).slice(0,25)){const b=document.createElement('button');b.textContent=it.n+'　'+it.s+'　'+it.w;
@@ -92,9 +92,9 @@ function search(){const q=nf($('#q').value).trim(),r=$('#res');r.textContent='';
 async function cam(){const v=$('#v'),b=$('#bC');if(stream||zx){stream&&stream.getTracks().forEach(t=>t.stop());zx&&zx.reset();stream=zx=null;v.hidden=true;b.textContent='カメラで読み取る';return}
  try{v.hidden=false;b.textContent='カメラを止める';$('#cs').textContent='スキャン中… 箱のバーコードを10〜15cm離して、明るい所で映してください';
   if('BarcodeDetector'in window){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});v.srcObject=stream;await v.play();try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
-   const det=new BarcodeDetector({formats:['code_128','ean_13','ean_8','data_matrix','qr_code']});(async function lp(){if(!stream)return;try{const r=await det.detect(v);if(r[0])raw(r[0].rawValue)}catch(e){}setTimeout(lp,250)})()}
+   const det=new BarcodeDetector({formats:['code_128','ean_13','data_matrix','qr_code']});(async function lp(){if(!stream)return;try{const r=await det.detect(v);if(r[0])raw(r[0].rawValue)}catch(e){}setTimeout(lp,250)})()}
   else{await new Promise((ok,ng)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=ng;document.head.append(s)});
-   const BF=ZXing.BarcodeFormat,hh=new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[BF.CODE_128,BF.EAN_13,BF.EAN_8,BF.ITF,BF.DATA_MATRIX,BF.QR_CODE,BF.RSS_14,BF.RSS_EXPANDED]],[ZXing.DecodeHintType.TRY_HARDER,true]]);
+   const BF=ZXing.BarcodeFormat,hh=new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[BF.CODE_128,BF.EAN_13,BF.DATA_MATRIX,BF.QR_CODE,BF.RSS_14,BF.RSS_EXPANDED]],[ZXing.DecodeHintType.TRY_HARDER,true]]);
    zx=new ZXing.BrowserMultiFormatReader(hh,150);zx.decodeFromConstraints({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false},v,(r)=>{if(r)raw(r.getText())}).catch(e=>{$('#cs').textContent='カメラを使えません（'+(e.name||e.message)+'）'})}
  }catch(e){v.hidden=true;stream=zx=null;b.textContent='カメラで読み取る';$('#cs').textContent='カメラを使えません（'+(e.name||e.message||'')+'）。'+(e.name=='NotAllowedError'?'カメラの許可がありません。':'')+(window.top!==window.self?'この表示の中ではカメラが許可されないことがあります。リンクをSafariやChromeで直接開いてください。':'')+'下の検索からも選べます。'}}
 async function csv(){const rows=[['薬品名','規格','卸','数量','単位','単価','金額','YJコード']];for(const x of agg()){const p=pr(x.it);rows.push([x.it.n,x.it.s,x.it.w,x.t,x.it.u,p==null?'':p,p==null?'':Math.round(x.t*p),x.it.y])}
